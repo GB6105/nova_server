@@ -55,7 +55,7 @@ select results_eq(
      ('authenticated', 'marketing_consent_current', 'SELECT'),
      ('authenticated', 'nickname_words', 'DELETE,INSERT,SELECT,UPDATE'),
      ('authenticated', 'notification_emails', 'DELETE'), ('authenticated', 'profiles', 'SELECT'),
-     ('authenticated', 'ratings', 'SELECT'), ('authenticated', 'reading_progress', 'DELETE,INSERT,SELECT,UPDATE'),
+     ('authenticated', 'ratings', 'SELECT'), ('authenticated', 'reading_progress', 'DELETE,SELECT'),
      ('authenticated', 'reports', 'DELETE,SELECT'), ('authenticated', 'work_rating_stats', 'SELECT'),
      ('authenticated', 'works', 'DELETE,INSERT,SELECT,UPDATE') $$,
   'G4 anon·authenticated 테이블 권한이 정책과 일치한다');
@@ -79,6 +79,8 @@ select results_eq(
      ('authenticated', 'notification_emails', 'SELECT', 'user_id,email,verified_at,token_expires_at,updated_at'),
      ('authenticated', 'notification_emails', 'UPDATE', 'email'),
      ('authenticated', 'ratings', 'INSERT', 'episode_id,user_id,score'),
+     ('authenticated', 'reading_progress', 'INSERT', 'user_id,episode_id,progress'),
+     ('authenticated', 'reading_progress', 'UPDATE', 'user_id,episode_id,progress'),
      ('authenticated', 'reports', 'INSERT', 'target_type,target_id,reporter_id,reason'),
      ('authenticated', 'reports', 'UPDATE', 'resolved_at,resolved_by') $$,
   'G5 회원 쓰기는 서버가 정할 컬럼(created_at·처리·인증 상태)을 뺀 컬럼 단위 권한만 있다');
