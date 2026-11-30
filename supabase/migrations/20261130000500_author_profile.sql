@@ -4,7 +4,7 @@
 -- 원본: claude.ai 프로젝트 문서 '작가-프로필-0500.md' (로컬 Postgres 16 검증 T1~T9)
 -- service_role에는 데이터 권한(select·insert·update·delete)을 주지 않는다: Edge Function(탈퇴·메일)이 읽거나 쓸 일이 없고,
 -- 관리자 탈퇴 시 updated_by를 비우는 FK 연쇄 갱신은 테이블 소유자 권한으로 실행된다.
--- (Supabase 기본 권한 설정으로 service_role에 TRUNCATE·TRIGGER·REFERENCES는 남는다. 기존 테이블과 같다.)
+-- (Supabase 기본 권한 설정으로 service_role에 TRUNCATE·TRIGGER·REFERENCES·MAINTAIN은 남는다. 기존 테이블과 같다.)
 -- =====================================================================
 create table public.author_profile (
   id          boolean primary key default true check (id),   -- 항상 true → 행이 하나뿐
