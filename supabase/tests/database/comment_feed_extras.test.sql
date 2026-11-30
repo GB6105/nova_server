@@ -5,7 +5,7 @@
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000e1'), ('00000000-0000-0000-0000-0000000000e2');
@@ -82,6 +82,25 @@ select results_eq(
   $$ values ('f3000000-0000-0000-0000-0000000000e1'::uuid, 3), ('f3000000-0000-0000-0000-0000000000e2'::uuid, 0),
             ('f3000000-0000-0000-0000-0000000000e4'::uuid, 0) $$,
   'G1 원댓글은 답글 3개(숨김·삭제 포함), 답글 행과 답글 없는 댓글은 0');
+reset role;
+
+-- I 비공개(공개 시각이 미래인) 회차의 댓글은 새 열을 포함해 어느 역할에도 보이지 않는다 -----------------
+insert into public.episodes (id, work_id, number, title, is_prologue, publish_at)
+select 'f2000000-0000-0000-0000-0000000000e9', work_id, 9998, '예약 회차', false, now() + interval '1 day'
+  from public.episodes order by number, id limit 1;
+insert into public.comments (id, episode_id, author_id, body)
+values ('f3000000-0000-0000-0000-0000000000e9', 'f2000000-0000-0000-0000-0000000000e9',
+        '00000000-0000-0000-0000-0000000000e1', '비공개 회차 댓글');
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select is((select count(*)::int from (select id, liked_by_me, reply_count from public.comment_feed
+            where episode_id = 'f2000000-0000-0000-0000-0000000000e9') t), 0, 'I1 비회원에게 비공개 회차의 댓글은 0행');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000e1","role":"authenticated","aal":"aal1"}';
+select is((select count(*)::int from (select id, liked_by_me, reply_count from public.comment_feed
+            where episode_id = 'f2000000-0000-0000-0000-0000000000e9') t), 0,
+  'I2 작성자 본인에게도 비공개 회차의 댓글은 0행');
 reset role;
 
 -- H 열 순서: 기존 열 뒤에 추가 -----------------------------------------------------------------
