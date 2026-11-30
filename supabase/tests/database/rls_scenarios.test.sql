@@ -1,13 +1,13 @@
 -- =====================================================================
 -- RLS·권한 시나리오 (pgTAP) — 실제 Supabase auth 스키마에서 스텁 없이 검증
--- tests/rls_test.sql·tests/strip_profile_test.sql의 T1~T28과 같은 시나리오 + Data API GRANT 확인(G1~G6) + 회원 쓰기 보강(W1~W6)
+-- tests/rls_test.sql·tests/strip_profile_test.sql의 T1~T28과 같은 시나리오 + Data API GRANT 확인(G1~G6) + 회원 쓰기 보강(W1~W7)
 -- 실행: cd nova_server && supabase test db
 -- 트랜잭션으로 감싸 롤백하므로 seed 데이터는 그대로 남는다. 테스트 데이터는 f*/0a~0f ID만 쓴다.
 -- 사용자 전환은 PostgREST와 같은 방식(request.jwt.claims)으로 한다.
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(71);
+select plan(73);
 
 -- 준비 (postgres) ------------------------------------------------------
 insert into auth.users (id) values
@@ -271,6 +271,20 @@ select results_eq(
       where user_id = '00000000-0000-0000-0000-00000000000b' $$,
   $$ values ('new@example.com'::text, null::timestamptz, null::text, null::timestamptz) $$,
   'W6 주소가 바뀌면 인증 상태가 초기화된다');
+
+-- W7. 한 요청에 넣은 동의 행은 created_at이 같다 → 나중에 넣은 행이 현재 상태 (20261130000400)
+-- 이 테스트는 한 트랜잭션이라 가입 때 넣은 동의 행도 created_at이 같다.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated","aal":"aal1"}';
+insert into public.consents (user_id, kind, agreed, source) values
+  (auth.uid(), 'marketing_email', true, 'mypage'), (auth.uid(), 'marketing_email', false, 'mypage');
+select is((select agreed from public.marketing_consent_current where user_id = auth.uid()), false,
+  'W7 같은 시각의 [동의, 철회]는 철회가 현재 상태다');
+insert into public.consents (user_id, kind, agreed, source) values
+  (auth.uid(), 'marketing_email', false, 'mypage'), (auth.uid(), 'marketing_email', true, 'mypage');
+select is((select agreed from public.marketing_consent_current where user_id = auth.uid()), true,
+  'W7 같은 시각의 [철회, 동의]는 동의가 현재 상태다');
+reset role;
 
 -- T22–T23 관리자 (MFA) -------------------------------------------------
 insert into public.profiles (id, nickname, age_14_confirmed_at) values ('00000000-0000-0000-0000-0000000000ad', '작가', now());
