@@ -9,7 +9,11 @@ import { createSupabaseContext } from 'npm:@supabase/server@1.9.2'
 
 // 토큰의 iss는 Supabase Auth 주소다. 호스팅 환경에서는 SUPABASE_URL과 같지만 로컬 CLI는 컨테이너 내부 주소
 // (http://kong:8000)라 달라서, 로컬 검증용으로만 AUTH_JWT_ISSUER로 덮어쓸 수 있게 한다. 운영에서는 설정하지 않는다.
-const issuer = Deno.env.get('AUTH_JWT_ISSUER') ?? `${Deno.env.get('SUPABASE_URL')}/auth/v1`
+// 빈 값은 설정하지 않은 것으로 보고, 주소 끝의 '/'는 지워 '//auth/v1'이 되지 않게 한다(잘못되면 모든 요청이 401).
+const issuerOverride = Deno.env.get('AUTH_JWT_ISSUER')?.trim()
+const issuer = issuerOverride
+  ? issuerOverride
+  : `${(Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '')}/auth/v1`
 
 // 브라우저에서 직접 호출할 때만 쓴다(웹은 Next.js 서버에서 호출). ALLOWED_ORIGINS=쉼표로 구분한 출처 목록.
 // 값이 없거나 요청 출처가 목록에 없으면 CORS 허용 헤더를 주지 않는다.
