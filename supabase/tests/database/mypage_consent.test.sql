@@ -5,7 +5,7 @@
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(19);
 
 -- 준비 (postgres) ------------------------------------------------------
 insert into auth.users (id) values
@@ -60,6 +60,34 @@ select results_eq(
 select is((select agreed from public.marketing_consent_current), false, 'C6 현재 상태 뷰가 새 상태를 보여 준다');
 select is((select count(*)::int from public.consents where kind = 'marketing_email'), 3, 'C6 이력은 추가만 된다 (3건)');
 reset role;
+
+-- C7 정책·권한 ------------------------------------------------------------
+select is((select count(*)::int from pg_policies
+            where schemaname = 'public' and tablename = 'consents' and policyname = 'consents_self_insert'), 0,
+  'C7 consents_self_insert 정책이 없다');
+select is((select array_agg(policyname::text order by policyname) from pg_policies
+            where schemaname = 'public' and tablename = 'consents' and cmd = 'INSERT'), null,
+  'C7 consents에는 insert 정책이 하나도 없다');
+
+-- C8 탈퇴 트리거 (20261130000800): profiles 삭제와 같은 트랜잭션에서 닉네임 예약·댓글 스냅샷 ----------------
+select ok(not has_function_privilege('authenticated', 'public.profiles_before_delete()', 'execute')
+      and not has_function_privilege('anon', 'public.profiles_before_delete()', 'execute')
+      and not has_function_privilege('authenticated', 'public.withdraw_reserve_and_snapshot(uuid, citext)', 'execute'),
+  'C8 트리거·내부 함수는 클라이언트가 실행할 수 없다');
+insert into public.comments (id, episode_id, author_id, body)
+select 'f3000000-0000-0000-0000-0000000000c1', id, '00000000-0000-0000-0000-0000000000c1', '탈퇴 트리거 시험'
+  from public.episodes order by number limit 1;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000c1';
+select results_eq(
+  $$ select author_id is null, author_nickname_snapshot::text from public.comments
+      where id = 'f3000000-0000-0000-0000-0000000000c1' $$,
+  $$ values (true, '동의시험'::text) $$,
+  'C8 사용자 삭제만으로 댓글 연결이 끊기고 닉네임 스냅샷이 남는다 (함수 호출 없이)');
+select is((select count(*)::int from public.reserved_nicknames where nickname = '동의시험'), 1,
+  'C8 사용자 삭제만으로 닉네임이 예약된다');
+-- prepare_withdrawal을 이미 삭제된 회원에게 불러도 오류 없이 끝난다(기존 호출자 호환·멱등)
+select lives_ok($$ select public.prepare_withdrawal('00000000-0000-0000-0000-0000000000c1') $$,
+  'C8 prepare_withdrawal은 삭제된 회원에게도 안전하다');
 
 select * from finish();
 rollback;

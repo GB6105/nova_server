@@ -24,8 +24,9 @@ begin
   select doc_version into ver from public.consents
    where user_id = uid and kind = 'privacy' and agreed
    order by created_at desc, id desc limit 1;
-  insert into public.consents (user_id, kind, agreed, doc_version, source)
-  values (uid, 'marketing_email', p_agreed, ver, 'mypage');
+  -- 같은 트랜잭션에서 시각이 겹치지 않도록 실제 시각을 적는다(now()는 트랜잭션 시작 시각)
+  insert into public.consents (user_id, kind, agreed, doc_version, source, created_at)
+  values (uid, 'marketing_email', p_agreed, ver, 'mypage', clock_timestamp());
   return p_agreed;
 end $$;
 
