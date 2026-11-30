@@ -41,10 +41,12 @@ select results_eq(
       where table_schema = 'public' and grantee in ('anon', 'authenticated')
       group by grantee, table_name order by grantee, table_name $$,
   $$ values
+     ('anon', 'author_profile', 'SELECT'),
      ('anon', 'comment_feed', 'SELECT'), ('anon', 'episode_bodies', 'SELECT'),
      ('anon', 'episode_rating_stats', 'SELECT'), ('anon', 'episodes', 'SELECT'),
      ('anon', 'work_rating_stats', 'SELECT'), ('anon', 'works', 'SELECT'),
      ('authenticated', 'admin_audit_logs', 'SELECT'), ('authenticated', 'admins', 'DELETE,INSERT,SELECT'),
+     ('authenticated', 'author_profile', 'SELECT'),
      ('authenticated', 'banned_words', 'DELETE,INSERT,SELECT,UPDATE'), ('authenticated', 'comment_feed', 'SELECT'),
      ('authenticated', 'comment_likes', 'DELETE,SELECT'), ('authenticated', 'comments', 'SELECT'),
      ('authenticated', 'consents', 'SELECT'), ('authenticated', 'episode_bodies', 'DELETE,INSERT,SELECT,UPDATE'),
@@ -68,6 +70,7 @@ select results_eq(
       where n.nspname = 'public' and a.attacl is not null and r.rolname in ('anon', 'authenticated')
       group by r.rolname, c.relname, x.privilege_type order by 1, 2, 3 $$,
   $$ values
+     ('authenticated', 'author_profile', 'UPDATE', 'pen_name,bio'),
      ('authenticated', 'comment_likes', 'INSERT', 'comment_id,user_id'),
      ('authenticated', 'comments', 'INSERT', 'id,episode_id,parent_id,author_id,body'),
      ('authenticated', 'comments', 'UPDATE', 'body'),
