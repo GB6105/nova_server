@@ -5,7 +5,7 @@
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000d1'), ('00000000-0000-0000-0000-0000000000d2');
@@ -55,6 +55,25 @@ select throws_ok(
   $$ update public.reading_progress set episode_id = (select id from public.episodes order by number desc, id limit 1)
       where user_id = '00000000-0000-0000-0000-0000000000d1' $$,
   'P0001', 'reading_progress key cannot change', 'R6 회차를 바꾸는 UPDATE는 막힌다');
+
+-- R7~R9 회원 권한으로 다시 확인
+insert into public.episodes (id, work_id, number, title, is_prologue, publish_at)
+select 'f2000000-0000-0000-0000-0000000000d9', work_id, 9999, '예약 회차', false, now() + interval '1 day'
+  from public.episodes order by number, id limit 1;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000d1","role":"authenticated","aal":"aal1"}';
+select throws_ok(
+  $$ update public.reading_progress set updated_at = '2000-01-01' where user_id = auth.uid() $$,
+  '42501', null, 'R7 회원이 UPDATE로 updated_at을 보내면 거부된다');
+select throws_ok(
+  $$ update public.reading_progress set episode_id = (select id from public.episodes order by number desc, id limit 1)
+      where user_id = auth.uid() $$,
+  'P0001', 'reading_progress key cannot change', 'R8 회원이 회차를 바꾸는 UPDATE는 거부된다');
+select throws_ok(
+  $$ insert into public.reading_progress (user_id, episode_id, progress)
+     values (auth.uid(), 'f2000000-0000-0000-0000-0000000000d9', 0.1) $$,
+  '42501', null, 'R9 공개 시각이 미래인 회차에는 쓸 수 없다');
+reset role;
 
 select * from finish();
 rollback;

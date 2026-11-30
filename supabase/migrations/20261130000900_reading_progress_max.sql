@@ -6,13 +6,14 @@
 --  - INSERT·UPDATE 모두 updated_at은 서버의 now()로 고정한다(웹은 이 값으로 가장 최근에 읽은 회차를 고른다).
 --  - UPDATE로 user_id·episode_id를 바꾸는 것은 막는다. progress_self 정책은 user_id를 본인으로만 제한할 뿐
 --    episode_id 변경은 막지 않는다.
+-- 트리거는 NEW만 바꾸고 다른 테이블을 읽지 않으므로 security invoker, search_path는 비운다.
 -- 클라이언트가 updated_at을 쓰지 못하도록 컬럼 단위 GRANT로 좁힌다. PostgREST upsert는 보낸 컬럼 전부를
 -- ON CONFLICT DO UPDATE SET에 넣으므로 update 권한은 user_id·episode_id도 포함해야 하고(값 변경은 트리거가 막는다),
 -- select는 그대로라 충돌 검사에 문제가 없다.
 -- =====================================================================
 
 create or replace function public.reading_progress_before_write()
-returns trigger language plpgsql security definer set search_path = public as $$
+returns trigger language plpgsql security invoker set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' then
     if new.user_id is distinct from old.user_id or new.episode_id is distinct from old.episode_id then
