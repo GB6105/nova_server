@@ -397,6 +397,14 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
+# 탈퇴 함수: 웹이 Next.js 서버에서 회원 세션 JWT(Authorization: Bearer)로 부른다. 문서대로 사용자용 함수는 verify_jwt를 켜 둔다.
+# 플랫폼 검사는 publishable·secret 키도 통과시키므로, 함수 안에서 createSupabaseContext(auth: 'user')가 사용자 JWT를 다시 검증한다.
+# 주의: 브라우저가 직접 부르면 Authorization 없는 CORS 사전 요청(OPTIONS)을 호스팅 플랫폼이 막을 수 있다(로컬 CLI는 OPTIONS를
+# 검사하지 않는다). 브라우저 직접 호출이 필요해지면 호스팅 환경에서 사전 요청을 따로 확인한다.
+# 근거: https://supabase.com/docs/guides/functions/auth · https://supabase.com/docs/guides/functions/auth-headers
+[functions.withdraw]
+verify_jwt = true
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

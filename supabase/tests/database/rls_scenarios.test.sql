@@ -74,7 +74,6 @@ select results_eq(
      ('authenticated', 'comment_likes', 'INSERT', 'comment_id,user_id'),
      ('authenticated', 'comments', 'INSERT', 'id,episode_id,parent_id,author_id,body'),
      ('authenticated', 'comments', 'UPDATE', 'body'),
-     ('authenticated', 'consents', 'INSERT', 'user_id,kind,agreed,doc_version,source'),
      ('authenticated', 'feedbacks', 'INSERT', 'episode_id,user_id,body'),
      ('authenticated', 'notification_emails', 'INSERT', 'user_id,email'),
      ('authenticated', 'notification_emails', 'SELECT', 'user_id,email,verified_at,token_expires_at,updated_at'),
@@ -258,7 +257,7 @@ select throws_ok(
 select throws_ok(
   $$ insert into public.consents (user_id, kind, agreed, source, created_at)
      values (auth.uid(), 'marketing_email', true, 'mypage', '2099-01-01') $$,
-  '42501', null, 'W3 동의 이력의 created_at은 정할 수 없다');
+  '42501', null, 'W3 동의 이력은 직접 넣을 수 없다 (20261130000700: 변경은 set_marketing_consent RPC로만)');
 select throws_ok(
   $$ insert into public.reports (target_type, target_id, reporter_id, reason, resolved_at)
      values ('comment', 'f3000000-0000-0000-0000-000000000001', auth.uid(), '신고', now()) $$,
@@ -277,14 +276,20 @@ select results_eq(
 
 -- W7. 한 요청에 넣은 동의 행은 created_at이 같다 → 나중에 넣은 행이 현재 상태 (20261130000400)
 -- 이 테스트는 한 트랜잭션이라 가입 때 넣은 동의 행도 created_at이 같다.
+-- 클라이언트의 직접 insert는 20261130000700에서 막혔으므로 행은 postgres로 넣고, 현재 상태는 회원 권한으로 조회한다.
+insert into public.consents (user_id, kind, agreed, source) values
+  ('00000000-0000-0000-0000-00000000000b', 'marketing_email', true, 'mypage'),
+  ('00000000-0000-0000-0000-00000000000b', 'marketing_email', false, 'mypage');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated","aal":"aal1"}';
-insert into public.consents (user_id, kind, agreed, source) values
-  (auth.uid(), 'marketing_email', true, 'mypage'), (auth.uid(), 'marketing_email', false, 'mypage');
 select is((select agreed from public.marketing_consent_current where user_id = auth.uid()), false,
   'W7 같은 시각의 [동의, 철회]는 철회가 현재 상태다');
+reset role;
 insert into public.consents (user_id, kind, agreed, source) values
-  (auth.uid(), 'marketing_email', false, 'mypage'), (auth.uid(), 'marketing_email', true, 'mypage');
+  ('00000000-0000-0000-0000-00000000000b', 'marketing_email', false, 'mypage'),
+  ('00000000-0000-0000-0000-00000000000b', 'marketing_email', true, 'mypage');
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated","aal":"aal1"}';
 select is((select agreed from public.marketing_consent_current where user_id = auth.uid()), true,
   'W7 같은 시각의 [철회, 동의]는 동의가 현재 상태다');
 reset role;
