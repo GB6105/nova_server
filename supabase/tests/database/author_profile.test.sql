@@ -103,6 +103,8 @@ set local request.jwt.claims = '{"role":"service_role"}';
 select lives_ok($$ select public.prepare_withdrawal('00000000-0000-0000-0000-0000000000a2') $$,
   'T9 탈퇴 준비 함수 실행');
 reset role;
+-- 마지막 관리자는 탈퇴할 수 없으므로(20261130001400) 다른 관리자를 한 명 더 둔다
+insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000a1');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated","aal":"aal2"}';
 select lives_ok($$ delete from auth.users where id = '00000000-0000-0000-0000-0000000000a2' $$,
   'T9 마지막 수정자인 관리자가 탈퇴해도 auth 사용자 삭제가 막히지 않는다');
