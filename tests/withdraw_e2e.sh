@@ -20,10 +20,14 @@ BODY=$(mktemp); PASS=0; FAIL=0; USERS=(); NICKS=(); COMMENTS=()
 
 cleanup() {
   for c in "${COMMENTS[@]:-}"; do [ -n "$c" ] && "${PSQL[@]}" -c "delete from comments where id='$c'" >/dev/null; done
-  # 마지막 관리자 보호 트리거(20261130001400)가 정리를 막지 않도록 정리하는 동안만 끈다
-  "${PSQL[@]}" -c "alter table public.admins disable trigger admins_last_guard_after" >/dev/null
-  for u in "${USERS[@]:-}"; do [ -n "$u" ] && "${PSQL[@]}" -c "delete from admins where user_id='$u'; delete from auth.users where id='$u'" >/dev/null; done
-  "${PSQL[@]}" -c "alter table public.admins enable trigger admins_last_guard_after" >/dev/null
+  # Disable and restore in one transaction: interrupted/failed cleanup rolls back the DDL too.
+  {
+    echo 'begin; alter table public.admins disable trigger admins_last_guard_after;'
+    for u in "${USERS[@]:-}"; do
+      [[ "$u" =~ ^[0-9a-fA-F-]{36}$ ]] && echo "delete from public.admins where user_id='$u'; delete from auth.users where id='$u';"
+    done
+    echo 'alter table public.admins enable trigger admins_last_guard_after; commit;'
+  } | "${PSQL[@]}" >/dev/null
   for n in "${NICKS[@]:-}"; do [ -n "$n" ] && "${PSQL[@]}" -c "delete from reserved_nicknames where nickname='$n'" >/dev/null; done
 }
 trap 'cleanup; rm -f "$BODY"' EXIT

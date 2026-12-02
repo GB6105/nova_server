@@ -180,10 +180,11 @@ insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000f
 select throws_ok($$ delete from public.admins $$, 'P0001', 'last admin', 'L3 한 문장이 관리자를 모두 지우는 것도 거부된다');
 select lives_ok($$ delete from auth.users where id = '00000000-0000-0000-0000-0000000000f4' $$, 'L4 관리자가 둘이면 한 명의 탈퇴는 허용된다');
 select is((select count(*)::int from public.admins), 1, 'L4 한 명이 남는다');
-select ok((select prosrc from pg_proc where proname = 'admins_lock_before_delete') like '%lock table public.admins in exclusive mode%'
+select ok((select prosrc from pg_proc where proname = 'admins_lock_before_delete') like '%update public.admin_delete_guard%'
       and (select count(*) from pg_trigger where tgrelid = 'public.admins'::regclass
-            and tgname in ('admins_last_guard_before', 'admins_last_guard_after')) = 2,
-  'L5 삭제 전에 admins를 잠그는 트리거와 삭제 뒤 확인 트리거가 있다');
+            and tgname in ('admins_last_guard_before', 'admins_last_guard_after')) = 2
+      and (select tgtype & 1 from pg_trigger where tgrelid = 'public.admins'::regclass and tgname = 'admins_last_guard_before') = 1,
+  'L5 실제 관리자 행 삭제만 직렬화하고 문장 뒤 마지막 관리자를 확인한다');
 
 -- B covers 버킷 --------------------------------------------------------------------
 select results_eq($$ select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'covers' $$,
