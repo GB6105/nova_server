@@ -1,11 +1,11 @@
 -- =====================================================================
--- 권한 정리 (20261130001600_permission_hardening.sql) pgTAP
+-- 권한 정리 (20261130001600_permission_hardening.sql, 20261130001700_align_remote_grants.sql) pgTAP
 -- 실행: cd nova_server && supabase test db
 -- 트랜잭션으로 감싸 롤백한다. 테스트 사용자는 …e1·…e2(회원)·…e3(관리자) ID만 쓰고, 기본 권한 확인용 테이블 perm_probe를 만든다.
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 -- 준비 (postgres) ------------------------------------------------------
 insert into auth.users (id) values
@@ -142,6 +142,49 @@ reset role;
 select ok((select count(*) from public.consents where user_id = '00000000-0000-0000-0000-0000000000e2') > 0
       and exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000e2'),
   'P10 프로필과 동의 이력이 그대로 남는다');
+
+-- P11 새 함수의 실행 권한 (20261130001700) ------------------------------------
+-- 기본 권한에 역할별 EXECUTE가 없으므로, 전역 기본값인 PUBLIC만 회수하면 원격과 로컬 모두 닫힌다.
+create function public.perm_probe_fn() returns int language sql as 'select 1';
+revoke execute on function public.perm_probe_fn() from public;
+select is_empty(
+  $$ select r from unnest(array['anon', 'authenticated', 'service_role']) r
+      where has_function_privilege(r, 'public.perm_probe_fn()', 'execute') $$,
+  'P11 새 함수는 revoke ... from public 하나로 API 역할 실행 권한이 모두 닫힌다');
+
+-- P12 함수 실행 권한 허용 목록 -------------------------------------------------
+-- 새 함수의 PUBLIC 회수를 빠뜨리거나 역할 GRANT가 바뀌면 여기서 실패한다(P11의 시험용 함수는 제외).
+-- 비회원 실행은 RLS 보조·부작용 없는 함수 6개뿐이다.
+select results_eq(
+  $$ select p.oid::regprocedure::text collate "default",
+            string_agg(r, ',' order by r) collate "default"
+       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       cross join unnest(array['anon', 'authenticated', 'service_role']) r
+      where n.nspname = 'public' and pg_get_userbyid(p.proowner) = 'postgres' and p.proname <> 'perm_probe_fn'
+        and has_function_privilege(r, p.oid, 'execute')
+      group by p.oid order by p.oid::regprocedure::text collate "C" $$,
+  $$ values
+     ('admin_add_admin(text)', 'authenticated'),
+     ('admin_remove_admin(uuid)', 'authenticated'),
+     ('admin_save_episode(uuid,uuid,text,text,boolean,timestamp with time zone,integer)', 'authenticated'),
+     ('admin_set_comment_hidden(uuid,boolean,text)', 'authenticated'),
+     ('admin_set_feedback_read(bigint,boolean)', 'authenticated'),
+     ('change_nickname(text)', 'authenticated'),
+     ('complete_onboarding(text,boolean,text,text,boolean)', 'authenticated'),
+     ('contains_banned(text)', 'authenticated,service_role'),
+     ('delete_my_comment(uuid)', 'authenticated'),
+     ('episode_visible(uuid)', 'anon,authenticated,service_role'),
+     ('generate_nickname()', 'authenticated'),
+     ('is_admin()', 'anon,authenticated,service_role'),
+     ('is_latest_episode(uuid)', 'anon,authenticated,service_role'),
+     ('is_member()', 'anon,authenticated,service_role'),
+     ('nickname_available(text)', 'authenticated,service_role'),
+     ('nickname_check(text)', 'authenticated,service_role'),
+     ('nickname_format_ok(text)', 'anon,authenticated,service_role'),
+     ('prepare_withdrawal(uuid)', 'service_role'),
+     ('set_marketing_consent(boolean)', 'authenticated'),
+     ('strip_kakao_profile(jsonb)', 'anon,authenticated,service_role') $$,
+  'P12 API 역할의 함수 실행 권한이 허용 목록과 일치한다');
 
 select * from finish();
 rollback;
