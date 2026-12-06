@@ -20,7 +20,14 @@ BODY=$(mktemp); PASS=0; FAIL=0; USERS=(); NICKS=(); COMMENTS=()
 
 cleanup() {
   for c in "${COMMENTS[@]:-}"; do [ -n "$c" ] && "${PSQL[@]}" -c "delete from comments where id='$c'" >/dev/null; done
-  for u in "${USERS[@]:-}"; do [ -n "$u" ] && "${PSQL[@]}" -c "delete from admins where user_id='$u'; delete from auth.users where id='$u'" >/dev/null; done
+  # Disable and restore in one transaction: interrupted/failed cleanup rolls back the DDL too.
+  {
+    echo 'begin; alter table public.admins disable trigger admins_last_guard_after;'
+    for u in "${USERS[@]:-}"; do
+      [[ "$u" =~ ^[0-9a-fA-F-]{36}$ ]] && echo "delete from public.admins where user_id='$u'; delete from auth.users where id='$u';"
+    done
+    echo 'alter table public.admins enable trigger admins_last_guard_after; commit;'
+  } | "${PSQL[@]}" >/dev/null
   for n in "${NICKS[@]:-}"; do [ -n "$n" ] && "${PSQL[@]}" -c "delete from reserved_nicknames where nickname='$n'" >/dev/null; done
 }
 trap 'cleanup; rm -f "$BODY"' EXIT
@@ -110,6 +117,17 @@ read -r UIDB TOKB <<<"$(mk_user)"; USERS+=("$UIDB"); NICKB="e2e$RANDOM"; NICKS+=
 onboard "$TOKB" "$NICKB"; "${PSQL[@]}" -c "insert into admins (user_id) values ('$UIDB')" >/dev/null
 R=$(call "$TOKA2"); check "관리자가 둘이면 aal2 관리자 탈퇴 200" "200" "${R%% *}"
 check "탈퇴한 관리자의 admins 행도 삭제" 0 "$(count "select count(*) from admins where user_id='$UIDA'")"
+
+# 4) 경쟁: 다른 관리자의 회수가 아직 끝나지 않은 사이에 마지막 한 명이 되는 관리자의 탈퇴 → DB 트리거가 거부, 함수는 409
+# (사전 검사는 관리자 두 명을 보고 통과하고, deleteUser가 admins 잠금에서 기다리다가 상대가 커밋한 뒤 거부된다)
+read -r UIDC TOKC <<<"$(mk_user)"; USERS+=("$UIDC"); NICKC="e2e$RANDOM"; NICKS+=("$NICKC")
+onboard "$TOKC" "$NICKC"; "${PSQL[@]}" -c "insert into admins (user_id) values ('$UIDC')" >/dev/null
+TOKC2=$(to_aal2 "$TOKC")
+"${PSQL[@]}" -c "begin; delete from admins where user_id='$UIDB'; select pg_sleep(4); commit;" >/dev/null &
+HOLD=$!; sleep 1
+R=$(call "$TOKC2"); wait "$HOLD"
+check "동시 회수와 겹친 마지막 관리자 탈퇴 409 last_admin" "409 last_admin" "${R%% *} $(echo "${R#* }" | jget '["error"]')"
+check "그 관리자는 그대로 남는다" "1|1" "$(count "select (select count(*) from auth.users where id='$UIDC')||'|'||(select count(*) from admins where user_id='$UIDC')")"
 
 echo "---"; echo "통과 $PASS, 실패 $FAIL"
 [ "$FAIL" -eq 0 ]

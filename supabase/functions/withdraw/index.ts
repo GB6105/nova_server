@@ -1,5 +1,5 @@
 // 회원 탈퇴 (화면 5-E). POST만 받는다.
-// 순서: 호출한 회원 확인 → (관리자 조건 확인) → auth 사용자 삭제.
+// 순서: 호출한 회원 확인 → (관리자 조건 확인) → auth 사용자 삭제. 마지막 관리자 보호의 최종 판단은 DB 트리거가 한다.
 // 닉네임 예약과 댓글 닉네임 스냅샷은 profiles BEFORE DELETE 트리거가 삭제와 같은 트랜잭션에서 처리한다
 // (20261130000800). 삭제 뒤 profiles가 cascade로 지워지고, 댓글·평점·피드백은 author_id/user_id만 null이 된다.
 // 인증·환경 변수 근거: https://supabase.com/docs/guides/functions/auth
@@ -90,6 +90,12 @@ export default {
 
     const del = await admin.auth.admin.deleteUser(uid)
     if (del.error) {
+      // 위 사전 검사 뒤에 다른 관리자가 먼저 탈퇴하면 DB의 admins DELETE 트리거(20261130001400)가 삭제를 거부한다.
+      // GoTrue는 DB 오류 문구를 그대로 주지 않을 수 있어, 실패한 뒤 상태를 다시 읽어 마지막 관리자인지 판정한다.
+      const after = await admin.from('admins').select('user_id')
+      if (!after.error && after.data.some((a: { user_id: string }) => a.user_id === uid) && after.data.length <= 1) {
+        return reply(req, { error: 'last_admin' }, 409)
+      }
       console.error('withdraw: delete failed', del.error.code)
       return reply(req, { error: 'delete_failed' }, 500)
     }
