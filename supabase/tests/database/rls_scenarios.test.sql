@@ -41,7 +41,6 @@ select results_eq(
       where table_schema = 'public' and grantee in ('anon', 'authenticated')
       group by grantee, table_name order by grantee, table_name $$,
   $$ values
-     ('anon', 'author_profile', 'SELECT'),
      ('anon', 'comment_feed', 'SELECT'), ('anon', 'episode_bodies', 'SELECT'),
      ('anon', 'episode_rating_stats', 'SELECT'), ('anon', 'episodes', 'SELECT'),
      ('anon', 'work_rating_stats', 'SELECT'), ('anon', 'works', 'SELECT'),
@@ -49,7 +48,6 @@ select results_eq(
      ('authenticated', 'admin_comment_overview', 'SELECT'), ('authenticated', 'admin_feedback_overview', 'SELECT'),
      ('authenticated', 'admin_member_overview', 'SELECT'), ('authenticated', 'admin_work_overview', 'SELECT'),
      ('authenticated', 'admins', 'SELECT'),
-     ('authenticated', 'author_profile', 'SELECT'),
      ('authenticated', 'banned_words', 'DELETE,INSERT,SELECT,UPDATE'), ('authenticated', 'comment_feed', 'SELECT'),
      ('authenticated', 'comment_likes', 'DELETE,SELECT'), ('authenticated', 'comments', 'SELECT'),
      ('authenticated', 'consents', 'SELECT'), ('authenticated', 'episode_bodies', 'DELETE,INSERT,SELECT,UPDATE'),
@@ -73,6 +71,8 @@ select results_eq(
       where n.nspname = 'public' and a.attacl is not null and r.rolname in ('anon', 'authenticated')
       group by r.rolname, c.relname, x.privilege_type order by 1, 2, 3 $$,
   $$ values
+     ('anon', 'author_profile', 'SELECT', 'id,pen_name,bio,updated_at'),
+     ('authenticated', 'author_profile', 'SELECT', 'id,pen_name,bio,updated_at'),
      ('authenticated', 'author_profile', 'UPDATE', 'pen_name,bio'),
      ('authenticated', 'comment_likes', 'INSERT', 'comment_id,user_id'),
      ('authenticated', 'comments', 'INSERT', 'id,episode_id,parent_id,author_id,body'),
@@ -86,7 +86,7 @@ select results_eq(
      ('authenticated', 'reading_progress', 'UPDATE', 'user_id,episode_id,progress'),
      ('authenticated', 'reports', 'INSERT', 'target_type,target_id,reporter_id,reason'),
      ('authenticated', 'reports', 'UPDATE', 'resolved_at,resolved_by') $$,
-  'G5 회원 쓰기는 서버가 정할 컬럼(created_at·처리·인증 상태)을 뺀 컬럼 단위 권한만 있다');
+  'G5 회원 쓰기는 서버가 정할 컬럼(created_at·처리·인증 상태)을 뺀 컬럼 단위 권한만 있다, author_profile 조회는 updated_by를 뺀다');
 select ok(not has_function_privilege('anon', 'public.nickname_check(text)', 'execute')
       and not has_function_privilege('anon', 'public.contains_banned(text)', 'execute')
       and not has_function_privilege('anon', 'public.nickname_available(text)', 'execute'),
