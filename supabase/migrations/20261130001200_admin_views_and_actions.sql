@@ -90,7 +90,7 @@ returns uuid language plpgsql security definer set search_path = public as $$
 declare uid uuid;
 begin
   if not public.is_admin() then raise exception 'admin only'; end if;
-  select id into uid from public.profiles where nickname = btrim(coalesce(p_nickname, ''));
+  select id into uid from public.profiles where nickname operator(public.=) btrim(coalesce(p_nickname, ''))::public.citext;
   if uid is null then raise exception 'member not found'; end if;
   if exists (select 1 from public.admins where user_id = uid) then raise exception 'already admin'; end if;
   insert into public.admins (user_id, granted_by) values (uid, auth.uid());

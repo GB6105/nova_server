@@ -6,7 +6,7 @@
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(57);
 
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000f1'), ('00000000-0000-0000-0000-0000000000f3'), ('00000000-0000-0000-0000-0000000000f4');
@@ -171,6 +171,15 @@ select throws_ok($$ select public.admin_remove_admin('00000000-0000-0000-0000-00
 reset role;
 select is((select string_agg(action, ',' order by id) from public.admin_audit_logs where action like 'admin.%'), 'admin.grant,admin.revoke',
   'R7 추가·회수가 감사 로그에 남는다');
+
+-- R8 영문 닉네임은 대소문자와 상관없이 찾는다 (nickname은 citext)
+insert into auth.users (id) values ('00000000-0000-0000-0000-0000000000f5');
+insert into public.profiles (id, nickname, age_14_confirmed_at) values ('00000000-0000-0000-0000-0000000000f5', 'TargetCase', now());
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated","aal":"aal2"}';
+select is(public.admin_add_admin('targetcase'), '00000000-0000-0000-0000-0000000000f5'::uuid, 'R8 대소문자가 달라도 닉네임으로 관리자를 추가한다');
+reset role;
+delete from public.admins where user_id = '00000000-0000-0000-0000-0000000000f5';
 
 -- L 마지막 관리자 보호 (20261130001400): 회수·탈퇴 두 경로가 같은 트리거를 거친다 -------------------------------
 select throws_ok($$ delete from public.admins $$, 'P0001', 'last admin', 'L1 마지막 관리자 행은 지울 수 없다');
