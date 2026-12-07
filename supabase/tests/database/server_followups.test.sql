@@ -6,7 +6,7 @@
 -- =====================================================================
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(38);
 
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-0000000000b1'), ('00000000-0000-0000-0000-0000000000b2'),
@@ -81,6 +81,31 @@ select throws_ok($$ alter table public.author_profile disable trigger author_pro
                     update public.author_profile set pen_name = E' 가 ' $$, '23514', null,
   'A7 트리거를 건너뛰어도 제약이 앞뒤 공백을 거부한다');
 
+-- A8~A13 정리되지 않던 공백류·줄바꿈류 (리뷰 LOW)
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated","aal":"aal2"}';
+select throws_ok($$ update public.author_profile set pen_name = U&'\3164' where id $$, '23514', null,
+  'A8 한글 채움 문자(U+3164)만으로 된 필명은 거부된다');
+select throws_ok($$ update public.author_profile set pen_name = U&'\2060\115F' where id $$, '23514', null,
+  'A9 U+2060·U+115F로만 된 필명은 거부된다');
+select throws_ok($$ update public.author_profile set pen_name = E'가\u000b나' where id $$, '23514', null,
+  'A10 필명 안쪽의 세로 탭(VT)은 거부된다');
+select throws_ok($$ update public.author_profile set bio = U&'앞\2028뒤' where id $$, '23514', null,
+  'A11 소개 안쪽의 줄 구분자(U+2028)는 거부된다');
+select throws_ok($$ update public.author_profile set bio = U&'앞\0085뒤' where id $$, '23514', null,
+  'A11 소개 안쪽의 NEL(U+0085)은 거부된다');
+select lives_ok($$ update public.author_profile set pen_name = U&'\00A0\2007\202F진짜\00AD\3164\FFA0', bio = '' where id $$,
+  'A12 NBSP·U+2007·U+202F·소프트 하이픈·한글 채움이 앞뒤에 섞인 입력도 저장된다');
+reset role;
+select results_eq($$ select pen_name, bio from public.author_profile $$, $$ values ('진짜'::text, ''::text) $$,
+  'A12 앞뒤 공백류가 모두 제거된다');
+-- DB 로케일과 관계없이 모든 대상 문자가 정리되는지 코드 포인트로 직접 확인
+select is((select bool_and(public.author_text_clean(chr(c) || '가' || chr(c)) = '가')
+             from unnest(array[9, 10, 11, 12, 13, 32, 133, 160, 173, 4447, 4448, 5760, 8192, 8199, 8203, 8205, 8206, 8232, 8233,
+                               8239, 8287, 8288, 12288, 12644, 65279, 65440]) c), true,
+  'A13 대상 문자 26종이 모두 앞뒤에서 제거된다(로케일 무관)');
+select is(public.author_text_clean('가' || chr(32) || '나 x'), '가 나 x', 'A13 안쪽 공백과 일반 문자는 건드리지 않는다');
+
 -- S service_role 권한 ---------------------------------------------------------------
 set local role service_role;
 set local request.jwt.claims = '{"role":"service_role"}';
@@ -151,7 +176,7 @@ select ok(not has_table_privilege('service_role', 'public.work_catalog', 'select
 -- D 탈퇴 연쇄: 감사 로그를 service_role이 못 고쳐도 관리자 탈퇴의 연결 끊기는 그대로 된다 ---------------------------
 select lives_ok($$ delete from auth.users where id = '00000000-0000-0000-0000-0000000000b1' $$,
   'D1 감사 로그가 있는 관리자가 탈퇴해도 막히지 않는다(둘 이상일 때)');
-select is((select count(*)::int - (select n from audit_base) from public.admin_audit_logs where action = 'author_profile.update'), 2,
+select is((select count(*)::int - (select n from audit_base) from public.admin_audit_logs where action = 'author_profile.update'), 3,
   'D1 그 관리자의 감사 로그는 지워지지 않고 남는다');
 select is((select count(*)::int from public.admin_audit_logs where admin_id = '00000000-0000-0000-0000-0000000000b1'), 0,
   'D1 관리자 연결만 끊긴다(admin_id는 null)');

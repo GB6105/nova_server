@@ -170,6 +170,7 @@ select results_eq(
      ('admin_save_episode(uuid,uuid,text,text,boolean,timestamp with time zone,integer)', 'authenticated'),
      ('admin_set_comment_hidden(uuid,boolean,text)', 'authenticated'),
      ('admin_set_feedback_read(bigint,boolean)', 'authenticated'),
+     ('author_text_clean(text)', 'authenticated,service_role'),
      ('change_nickname(text)', 'authenticated'),
      ('complete_onboarding(text,boolean,text,text,boolean)', 'authenticated'),
      ('contains_banned(text)', 'authenticated,service_role'),
