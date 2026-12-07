@@ -68,13 +68,14 @@ select results_eq(
       group by privs order by privs collate "C" $$,
   $$ values
      ('-', 'admin_account_overview,admin_comment_overview,admin_delete_guard,admin_feedback_overview,'
-           'admin_member_overview,admin_work_overview,author_profile'),
-     ('DELETE,INSERT,SELECT,UPDATE', 'admin_audit_logs,admins,banned_words,comment_feed,comment_likes,comments,'
-           'episode_bodies,episode_notifications,episode_rating_stats,episodes,feedbacks,marketing_consent_current,'
+           'admin_member_overview,admin_work_overview,author_profile,my_work_progress,work_catalog'),
+     ('DELETE,INSERT,SELECT,UPDATE', 'admins,banned_words,comment_likes,comments,'
+           'episode_bodies,episode_notifications,episodes,feedbacks,'
            'nickname_words,notification_emails,profiles,ratings,reading_progress,reports,reserved_nicknames,'
-           'work_rating_stats,works'),
-     ('INSERT,SELECT', 'consents') $$,
-  'P5 service_role 권한: consents는 추가·조회만, 관리자 뷰·작가 프로필·내부 보호 행은 권한 없음');
+           'works'),
+     ('INSERT,SELECT', 'admin_audit_logs,consents'),
+     ('SELECT', 'comment_feed,episode_rating_stats,marketing_consent_current,work_rating_stats') $$,
+  'P5 service_role 권한: 감사 로그·consents는 추가·조회만, 수정할 수 없는 뷰는 조회만, 관리자 뷰·작가 프로필·작품 개요 뷰·내부 보호 행은 권한 없음');
 
 -- P6 author_profile 공개 조회 ------------------------------------------
 set local role anon;
@@ -169,6 +170,7 @@ select results_eq(
      ('admin_save_episode(uuid,uuid,text,text,boolean,timestamp with time zone,integer)', 'authenticated'),
      ('admin_set_comment_hidden(uuid,boolean,text)', 'authenticated'),
      ('admin_set_feedback_read(bigint,boolean)', 'authenticated'),
+     ('author_text_clean(text)', 'authenticated,service_role'),
      ('change_nickname(text)', 'authenticated'),
      ('complete_onboarding(text,boolean,text,text,boolean)', 'authenticated'),
      ('contains_banned(text)', 'authenticated,service_role'),

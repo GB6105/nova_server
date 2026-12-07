@@ -43,7 +43,7 @@ select results_eq(
   $$ values
      ('anon', 'comment_feed', 'SELECT'), ('anon', 'episode_bodies', 'SELECT'),
      ('anon', 'episode_rating_stats', 'SELECT'), ('anon', 'episodes', 'SELECT'),
-     ('anon', 'work_rating_stats', 'SELECT'), ('anon', 'works', 'SELECT'),
+     ('anon', 'work_catalog', 'SELECT'), ('anon', 'work_rating_stats', 'SELECT'), ('anon', 'works', 'SELECT'),
      ('authenticated', 'admin_account_overview', 'SELECT'), ('authenticated', 'admin_audit_logs', 'SELECT'),
      ('authenticated', 'admin_comment_overview', 'SELECT'), ('authenticated', 'admin_feedback_overview', 'SELECT'),
      ('authenticated', 'admin_member_overview', 'SELECT'), ('authenticated', 'admin_work_overview', 'SELECT'),
@@ -53,11 +53,11 @@ select results_eq(
      ('authenticated', 'consents', 'SELECT'), ('authenticated', 'episode_bodies', 'DELETE,INSERT,SELECT,UPDATE'),
      ('authenticated', 'episode_notifications', 'SELECT'), ('authenticated', 'episode_rating_stats', 'SELECT'),
      ('authenticated', 'episodes', 'DELETE,INSERT,SELECT,UPDATE'), ('authenticated', 'feedbacks', 'SELECT'),
-     ('authenticated', 'marketing_consent_current', 'SELECT'),
+     ('authenticated', 'marketing_consent_current', 'SELECT'), ('authenticated', 'my_work_progress', 'SELECT'),
      ('authenticated', 'nickname_words', 'DELETE,INSERT,SELECT,UPDATE'),
      ('authenticated', 'notification_emails', 'DELETE'), ('authenticated', 'profiles', 'SELECT'),
      ('authenticated', 'ratings', 'SELECT'), ('authenticated', 'reading_progress', 'DELETE,SELECT'),
-     ('authenticated', 'reports', 'DELETE,SELECT'), ('authenticated', 'work_rating_stats', 'SELECT'),
+     ('authenticated', 'reports', 'DELETE,SELECT'), ('authenticated', 'work_catalog', 'SELECT'), ('authenticated', 'work_rating_stats', 'SELECT'),
      ('authenticated', 'works', 'DELETE,INSERT,SELECT,UPDATE') $$,
   'G4 anon·authenticated 테이블 권한이 정책과 일치한다');
 select results_eq(
