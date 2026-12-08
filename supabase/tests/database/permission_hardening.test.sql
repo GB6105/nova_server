@@ -73,9 +73,9 @@ select results_eq(
            'episode_bodies,episode_notifications,episodes,feedbacks,'
            'nickname_words,notification_emails,profiles,ratings,reading_progress,reports,reserved_nicknames,'
            'works'),
-     ('INSERT,SELECT', 'admin_audit_logs,consents'),
-     ('SELECT', 'comment_feed,episode_rating_stats,marketing_consent_current,work_rating_stats') $$,
-  'P5 service_role 권한: 감사 로그·consents는 추가·조회만, 수정할 수 없는 뷰는 조회만, 관리자 뷰·작가 프로필·작품 개요 뷰·내부 보호 행은 권한 없음');
+     ('INSERT,SELECT', 'consents'),
+     ('SELECT', 'admin_audit_logs,comment_feed,episode_rating_stats,marketing_consent_current,work_rating_stats') $$,
+  'P5 service_role 권한: consents는 추가·조회만, 감사 로그는 조회만, 수정할 수 없는 뷰는 조회만, 관리자 뷰·작가 프로필·작품 개요 뷰·내부 보호 행은 권한 없음');
 
 -- P6 author_profile 공개 조회 ------------------------------------------
 set local role anon;
